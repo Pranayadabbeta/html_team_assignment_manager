@@ -143,8 +143,82 @@
         
         .team-config-inputs {
             display: grid;
-            grid-template-columns: 1fr 1fr;
+            grid-template-columns: 2fr 1fr;
             gap: 10px;
+        }
+        
+        .class-select-container {
+            position: relative;
+        }
+        
+        .class-select-dropdown {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            background-color: white;
+            cursor: pointer;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .class-select-options {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: white;
+            border: 1px solid #ddd;
+            border-top: none;
+            border-radius: 0 0 4px 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 10;
+            display: none;
+        }
+        
+        .class-select-options.show {
+            display: block;
+        }
+        
+        .class-option {
+            padding: 8px 10px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+        }
+        
+        .class-option:hover {
+            background-color: #f5f5f5;
+        }
+        
+        .class-option input {
+            width: auto;
+            margin-right: 8px;
+        }
+        
+        .selected-classes {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+        
+        .selected-class {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            display: flex;
+            align-items: center;
+        }
+        
+        .remove-class {
+            margin-left: 5px;
+            cursor: pointer;
+            font-weight: bold;
         }
         
         .teams-container {
@@ -295,6 +369,25 @@
             margin-right: 5px;
         }
         
+        .team-config-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            margin-bottom: 10px;
+        }
+        
+        .team-config-details {
+            flex-grow: 1;
+        }
+        
+        .team-config-classes {
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+        
         @media (max-width: 768px) {
             .team-config {
                 grid-template-columns: 1fr;
@@ -307,6 +400,10 @@
             .teams-container {
                 grid-template-columns: 1fr;
             }
+            
+            .bulk-actions {
+                flex-direction: column;
+            }
         }
     </style>
 </head>
@@ -315,7 +412,7 @@
         <header>
             <h1>Team Assignment Tool</h1>
             <p class="app-description">
-                Upload student data with skills, configure teams by class, and automatically distribute students to create balanced teams. 
+                Upload student data with skills, configure teams by selecting multiple classes, and automatically distribute students to create balanced teams. 
                 You can also manually adjust teams and export the results.
             </p>
         </header>
@@ -340,13 +437,19 @@
             <div class="team-config">
                 <div class="team-config-inputs">
                     <div class="form-group">
-                        <label for="class-select">Class</label>
-                        <select id="class-select">
-                            <option value="10">Class 10</option>
-                            <option value="9">Class 9</option>
-                            <option value="8">Class 8</option>
-                            <option value="7">Class 7</option>
-                        </select>
+                        <label for="class-select">Classes</label>
+                        <div class="class-select-container">
+                            <div class="class-select-dropdown" id="class-select-dropdown">
+                                <span>Select classes</span>
+                                <span>▼</span>
+                            </div>
+                            <div class="class-select-options" id="class-select-options">
+                                <!-- Options will be populated dynamically -->
+                            </div>
+                            <div class="selected-classes" id="selected-classes">
+                                <!-- Selected classes will appear here -->
+                            </div>
+                        </div>
                     </div>
                     <div class="form-group">
                         <label for="team-count">Number of Teams</label>
@@ -416,12 +519,15 @@
         let teams = [];
         let selectedStudents = new Set();
         let teamConfigurations = [];
+        let availableClasses = [7, 8, 9, 10]; // Default classes, will be updated from CSV
         
         // DOM elements
         const csvFileInput = document.getElementById('csv-file');
         const fileInfo = document.getElementById('file-info');
         const studentCount = document.getElementById('student-count');
-        const classSelect = document.getElementById('class-select');
+        const classSelectDropdown = document.getElementById('class-select-dropdown');
+        const classSelectOptions = document.getElementById('class-select-options');
+        const selectedClassesContainer = document.getElementById('selected-classes');
         const teamCountInput = document.getElementById('team-count');
         const addClassTeamsBtn = document.getElementById('add-class-teams');
         const teamConfigList = document.getElementById('team-config-list');
@@ -437,12 +543,23 @@
         
         // Event listeners
         csvFileInput.addEventListener('change', handleFileUpload);
+        classSelectDropdown.addEventListener('click', toggleClassSelect);
         addClassTeamsBtn.addEventListener('click', addClassTeams);
         generateTeamsBtn.addEventListener('click', generateTeams);
         resetTeamsBtn.addEventListener('click', resetTeams);
         moveStudentsBtn.addEventListener('click', moveSelectedStudents);
         clearSelectionBtn.addEventListener('click', clearSelection);
         exportCsvBtn.addEventListener('click', exportTeamsToCSV);
+        
+        // Initialize class selection
+        updateClassSelectOptions();
+        
+        // Close class dropdown when clicking outside
+        document.addEventListener('click', function(e) {
+            if (!classSelectDropdown.contains(e.target) && !classSelectOptions.contains(e.target)) {
+                classSelectOptions.classList.remove('show');
+            }
+        });
         
         // Functions
         function handleFileUpload(event) {
@@ -488,6 +605,9 @@
                 students.push(student);
             }
             
+            // Update available classes from student data
+            updateAvailableClasses();
+            
             // Update UI
             studentCount.textContent = students.length;
             fileInfo.classList.remove('hidden');
@@ -524,17 +644,116 @@
             return match ? match[1] : null;
         }
         
+        function updateAvailableClasses() {
+            // Get unique classes from students
+            const classSet = new Set();
+            students.forEach(student => {
+                if (student.class) {
+                    classSet.add(student.class);
+                }
+            });
+            
+            availableClasses = Array.from(classSet).sort((a, b) => a - b);
+            updateClassSelectOptions();
+        }
+        
+        function updateClassSelectOptions() {
+            classSelectOptions.innerHTML = '';
+            
+            availableClasses.forEach(classValue => {
+                const option = document.createElement('div');
+                option.className = 'class-option';
+                option.innerHTML = `
+                    <input type="checkbox" id="class-${classValue}" value="${classValue}">
+                    <label for="class-${classValue}">Class ${classValue}</label>
+                `;
+                
+                option.addEventListener('change', function() {
+                    updateSelectedClasses();
+                });
+                
+                classSelectOptions.appendChild(option);
+            });
+        }
+        
+        function toggleClassSelect() {
+            classSelectOptions.classList.toggle('show');
+        }
+        
+        function updateSelectedClasses() {
+            const checkboxes = classSelectOptions.querySelectorAll('input[type="checkbox"]');
+            const selected = [];
+            
+            checkboxes.forEach(checkbox => {
+                if (checkbox.checked) {
+                    selected.push(parseInt(checkbox.value));
+                }
+            });
+            
+            // Update selected classes display
+            selectedClassesContainer.innerHTML = '';
+            
+            if (selected.length === 0) {
+                classSelectDropdown.querySelector('span').textContent = 'Select classes';
+            } else {
+                classSelectDropdown.querySelector('span').textContent = `${selected.length} classes selected`;
+                
+                selected.forEach(classValue => {
+                    const classTag = document.createElement('div');
+                    classTag.className = 'selected-class';
+                    classTag.innerHTML = `
+                        Class ${classValue}
+                        <span class="remove-class" data-class="${classValue}">×</span>
+                    `;
+                    selectedClassesContainer.appendChild(classTag);
+                });
+                
+                // Add event listeners to remove buttons
+                document.querySelectorAll('.remove-class').forEach(button => {
+                    button.addEventListener('click', function() {
+                        const classValue = parseInt(this.getAttribute('data-class'));
+                        const checkbox = document.getElementById(`class-${classValue}`);
+                        if (checkbox) {
+                            checkbox.checked = false;
+                            updateSelectedClasses();
+                        }
+                    });
+                });
+            }
+        }
+        
+        function getSelectedClasses() {
+            const checkboxes = classSelectOptions.querySelectorAll('input[type="checkbox"]');
+            const selected = [];
+            
+            checkboxes.forEach(checkbox => {
+                if (checkbox.checked) {
+                    selected.push(parseInt(checkbox.value));
+                }
+            });
+            
+            return selected;
+        }
+        
         function addClassTeams() {
-            const classValue = parseInt(classSelect.value);
+            const selectedClasses = getSelectedClasses();
             const teamCount = parseInt(teamCountInput.value);
             
-            if (isNaN(classValue) || isNaN(teamCount) || teamCount < 1) {
-                alert('Please enter valid values for class and team count');
+            if (selectedClasses.length === 0) {
+                alert('Please select at least one class');
                 return;
             }
             
-            // Check if this class already has a configuration
-            const existingConfigIndex = teamConfigurations.findIndex(config => config.class === classValue);
+            if (isNaN(teamCount) || teamCount < 1) {
+                alert('Please enter a valid number of teams');
+                return;
+            }
+            
+            // Create a unique key for this configuration
+            const configKey = selectedClasses.sort((a, b) => a - b).join(',');
+            
+            // Check if this configuration already exists
+            const existingConfigIndex = teamConfigurations.findIndex(config => config.key === configKey);
             
             if (existingConfigIndex !== -1) {
                 // Update existing configuration
@@ -542,12 +761,20 @@
             } else {
                 // Add new configuration
                 teamConfigurations.push({
-                    class: classValue,
+                    key: configKey,
+                    classes: [...selectedClasses],
                     teamCount: teamCount
                 });
             }
             
             renderTeamConfigurations();
+            
+            // Clear selection
+            const checkboxes = classSelectOptions.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach(checkbox => {
+                checkbox.checked = false;
+            });
+            updateSelectedClasses();
         }
         
         function renderTeamConfigurations() {
@@ -560,12 +787,13 @@
             
             teamConfigurations.forEach((config, index) => {
                 const configElement = document.createElement('div');
-                configElement.className = 'form-group';
+                configElement.className = 'team-config-item';
                 configElement.innerHTML = `
-                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
-                        <span>Class ${config.class}: ${config.teamCount} teams</span>
-                        <button type="button" class="remove-config" data-index="${index}">Remove</button>
+                    <div class="team-config-details">
+                        <div>${config.teamCount} teams for classes: ${config.classes.join(', ')}</div>
+                        <div class="team-config-classes">Classes: ${config.classes.map(c => `Class ${c}`).join(', ')}</div>
                     </div>
+                    <button type="button" class="remove-config secondary" data-index="${index}">Remove</button>
                 `;
                 teamConfigList.appendChild(configElement);
             });
@@ -595,10 +823,10 @@
             
             // Create teams for each configuration
             teamConfigurations.forEach(config => {
-                const classStudents = students.filter(student => student.class === config.class);
+                const classStudents = students.filter(student => config.classes.includes(student.class));
                 
                 if (classStudents.length === 0) {
-                    console.warn(`No students found for class ${config.class}`);
+                    console.warn(`No students found for classes ${config.classes.join(', ')}`);
                     return;
                 }
                 
@@ -606,8 +834,8 @@
                 for (let i = 0; i < config.teamCount; i++) {
                     teams.push({
                         id: teams.length,
-                        name: `Team ${teams.length + 1} (Class ${config.class})`,
-                        class: config.class,
+                        name: `Team ${teams.length + 1} (Classes ${config.classes.join(', ')})`,
+                        classes: [...config.classes],
                         students: []
                     });
                 }
@@ -969,7 +1197,7 @@
                 return;
             }
             
-            let csvContent = 'Team,Class,First Name,Last Name';
+            let csvContent = 'Team,Classes,First Name,Last Name,Class';
             
             // Add skill columns
             if (students.length > 0) {
@@ -984,7 +1212,7 @@
             // Add team data
             teams.forEach(team => {
                 team.students.forEach(student => {
-                    csvContent += `"${team.name}",${team.class},"${student.firstName}","${student.lastName}"`;
+                    csvContent += `"${team.name}","${team.classes.join(', ')}","${student.firstName}","${student.lastName}",${student.class}`;
                     
                     // Add skill values
                     if (students.length > 0) {
@@ -1009,9 +1237,6 @@
             link.click();
             document.body.removeChild(link);
         }
-        
-        // Initialize
-        renderTeamConfigurations();
     </script>
 </body>
 </html>
