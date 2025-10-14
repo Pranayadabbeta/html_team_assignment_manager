@@ -79,7 +79,6 @@
         }
         
         input, select, button {
-            width: 100%;
             padding: 10px;
             border: 1px solid #ddd;
             border-radius: 4px;
@@ -132,6 +131,13 @@
             border-radius: 4px;
             cursor: pointer;
             border: 1px dashed #bdc3c7;
+        }
+        
+        .upload-options {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
         }
         
         .team-config {
@@ -389,6 +395,10 @@
         }
         
         @media (max-width: 768px) {
+            .upload-options {
+                grid-template-columns: 1fr;
+            }
+            
             .team-config {
                 grid-template-columns: 1fr;
             }
@@ -413,18 +423,30 @@
             <h1>Team Assignment Tool</h1>
             <p class="app-description">
                 Upload student data with skills, configure teams by selecting multiple classes, and automatically distribute students to create balanced teams. 
-                You can also manually adjust teams and export the results.
+                You can also import existing team configurations, make changes, and export the results.
             </p>
         </header>
         
         <div class="card">
-            <h2 class="card-title">1. Upload Student Data</h2>
-            <div class="form-group">
-                <div class="file-upload">
-                    <label class="file-upload-label" for="csv-file">
-                        Choose CSV File
-                    </label>
-                    <input type="file" id="csv-file" accept=".csv">
+            <h2 class="card-title">1. Upload Data</h2>
+            <div class="upload-options">
+                <div class="form-group">
+                    <label>Upload Student Data (CSV)</label>
+                    <div class="file-upload">
+                        <label class="file-upload-label" for="student-csv-file">
+                            Choose Student CSV File
+                        </label>
+                        <input type="file" id="student-csv-file" accept=".csv">
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Import Team Configuration (CSV)</label>
+                    <div class="file-upload">
+                        <label class="file-upload-label" for="team-csv-file">
+                            Choose Team CSV File
+                        </label>
+                        <input type="file" id="team-csv-file" accept=".csv">
+                    </div>
                 </div>
             </div>
             <div id="file-info" class="hidden">
@@ -523,7 +545,8 @@
         let availableClasses = [7, 8, 9, 10, 11]; // Default classes, will be updated from CSV
         
         // DOM elements
-        const csvFileInput = document.getElementById('csv-file');
+        const studentCsvFileInput = document.getElementById('student-csv-file');
+        const teamCsvFileInput = document.getElementById('team-csv-file');
         const fileInfo = document.getElementById('file-info');
         const studentCount = document.getElementById('student-count');
         const csvPreview = document.getElementById('csv-preview');
@@ -544,7 +567,8 @@
         const exportCsvBtn = document.getElementById('export-csv');
         
         // Event listeners
-        csvFileInput.addEventListener('change', handleFileUpload);
+        studentCsvFileInput.addEventListener('change', handleStudentFileUpload);
+        teamCsvFileInput.addEventListener('change', handleTeamFileUpload);
         classSelectDropdown.addEventListener('click', toggleClassSelect);
         addClassTeamsBtn.addEventListener('click', addClassTeams);
         generateTeamsBtn.addEventListener('click', generateTeams);
@@ -564,20 +588,32 @@
         });
         
         // Functions
-        function handleFileUpload(event) {
+        function handleStudentFileUpload(event) {
             const file = event.target.files[0];
             if (!file) return;
             
             const reader = new FileReader();
             reader.onload = function(e) {
                 const csvText = e.target.result;
-                parseCSV(csvText);
+                parseStudentCSV(csvText);
             };
             reader.readAsText(file);
         }
         
-        function parseCSV(csvText) {
-            console.log("Raw CSV text:", csvText);
+        function handleTeamFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csvText = e.target.result;
+                parseTeamCSV(csvText);
+            };
+            reader.readAsText(file);
+        }
+        
+        function parseStudentCSV(csvText) {
+            console.log("Raw Student CSV text:", csvText);
             
             const lines = csvText.split('\n').filter(line => line.trim() !== '');
             console.log("Lines:", lines);
@@ -639,6 +675,120 @@
             
             // Reset teams when new data is loaded
             resetTeams();
+        }
+        
+        function parseTeamCSV(csvText) {
+            console.log("Raw Team CSV text:", csvText);
+            
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            console.log("Team CSV Lines:", lines);
+            
+            if (lines.length < 2) {
+                alert('Team CSV file is empty or has no data rows');
+                return;
+            }
+            
+            const headers = parseCSVLine(lines[0]);
+            console.log("Team Headers:", headers);
+            
+            // Reset current teams and configurations
+            teams = [];
+            teamConfigurations = [];
+            selectedStudents.clear();
+            
+            // Group students by team
+            const teamMap = new Map();
+            
+            for (let i = 1; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (line === '') continue;
+                
+                const values = parseCSVLine(line);
+                console.log(`Team Row ${i} values:`, values);
+                
+                if (values.length < 5) {
+                    console.warn(`Skipping team row ${i}: insufficient columns`);
+                    continue;
+                }
+                
+                const teamName = values[0];
+                const teamClasses = values[1] ? values[1].split(',').map(c => parseInt(c.trim())) : [];
+                const firstName = values[2];
+                const lastName = values[3];
+                const studentClass = parseInt(values[4]);
+                
+                // Create student object
+                const student = {
+                    id: i,
+                    firstName: firstName,
+                    lastName: lastName,
+                    class: studentClass,
+                    skills: {}
+                };
+                
+                // Extract skills from remaining columns
+                for (let j = 5; j < Math.min(headers.length, values.length); j++) {
+                    const skillName = headers[j];
+                    if (skillName && skillName !== 'Team' && skillName !== 'Classes' && 
+                        skillName !== 'First Name' && skillName !== 'Last Name' && skillName !== 'Class') {
+                        student.skills[skillName] = parseInt(values[j]) || 1;
+                    }
+                }
+                
+                // Add student to team
+                if (!teamMap.has(teamName)) {
+                    teamMap.set(teamName, {
+                        name: teamName,
+                        classes: teamClasses,
+                        students: []
+                    });
+                }
+                
+                teamMap.get(teamName).students.push(student);
+                students.push(student);
+            }
+            
+            // Convert map to teams array
+            teams = Array.from(teamMap.values()).map((team, index) => ({
+                id: index,
+                name: team.name,
+                classes: team.classes,
+                students: team.students
+            }));
+            
+            // Create team configurations from imported teams
+            const configMap = new Map();
+            teams.forEach(team => {
+                const configKey = team.classes.sort((a, b) => a - b).join(',');
+                if (!configMap.has(configKey)) {
+                    configMap.set(configKey, {
+                        key: configKey,
+                        classes: team.classes,
+                        teamCount: 0
+                    });
+                }
+                configMap.get(configKey).teamCount++;
+            });
+            
+            teamConfigurations = Array.from(configMap.values());
+            
+            console.log("Imported teams:", teams);
+            console.log("Generated configurations:", teamConfigurations);
+            
+            // Update available classes from imported data
+            updateAvailableClasses();
+            
+            // Update UI
+            studentCount.textContent = students.length;
+            fileInfo.classList.remove('hidden');
+            teamsSection.classList.remove('hidden');
+            
+            // Show CSV preview
+            showCSVPreview();
+            
+            // Render team configurations and teams
+            renderTeamConfigurations();
+            renderTeams();
         }
         
         function parseCSVLine(line) {
