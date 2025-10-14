@@ -1,0 +1,1017 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Team Assignment Tool</title>
+    <style>
+        :root {
+            --primary-color: #3498db;
+            --secondary-color: #2980b9;
+            --success-color: #2ecc71;
+            --warning-color: #f39c12;
+            --danger-color: #e74c3c;
+            --light-color: #ecf0f1;
+            --dark-color: #34495e;
+        }
+        
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background-color: #f5f7fa;
+            color: #333;
+            line-height: 1.6;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+        
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid #ddd;
+        }
+        
+        h1 {
+            color: var(--dark-color);
+            margin-bottom: 10px;
+        }
+        
+        .app-description {
+            color: #7f8c8d;
+            max-width: 800px;
+            margin: 0 auto;
+        }
+        
+        .card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .card-title {
+            font-size: 1.2rem;
+            margin-bottom: 15px;
+            color: var(--dark-color);
+            border-bottom: 1px solid #eee;
+            padding-bottom: 10px;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        input, select, button {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 1rem;
+        }
+        
+        button {
+            background-color: var(--primary-color);
+            color: white;
+            border: none;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        
+        button:hover {
+            background-color: var(--secondary-color);
+        }
+        
+        button.secondary {
+            background-color: var(--light-color);
+            color: var(--dark-color);
+        }
+        
+        button.secondary:hover {
+            background-color: #d5dbdb;
+        }
+        
+        .file-upload {
+            position: relative;
+            overflow: hidden;
+            display: inline-block;
+            width: 100%;
+        }
+        
+        .file-upload input[type="file"] {
+            position: absolute;
+            left: 0;
+            top: 0;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+        
+        .file-upload-label {
+            display: block;
+            padding: 10px;
+            background-color: var(--light-color);
+            text-align: center;
+            border-radius: 4px;
+            cursor: pointer;
+            border: 1px dashed #bdc3c7;
+        }
+        
+        .team-config {
+            display: grid;
+            grid-template-columns: 1fr auto;
+            gap: 10px;
+            align-items: end;
+        }
+        
+        .team-config-inputs {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        .teams-container {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+            gap: 20px;
+            margin-top: 20px;
+        }
+        
+        .team-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+        
+        .team-header {
+            padding: 15px;
+            background-color: var(--primary-color);
+            color: white;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .team-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+        }
+        
+        .team-strength {
+            display: flex;
+            align-items: center;
+        }
+        
+        .strength-bar {
+            width: 100px;
+            height: 10px;
+            background-color: rgba(255, 255, 255, 0.3);
+            border-radius: 5px;
+            margin-right: 10px;
+            overflow: hidden;
+        }
+        
+        .strength-fill {
+            height: 100%;
+            border-radius: 5px;
+            transition: width 0.3s;
+        }
+        
+        .team-students {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .student-item {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            align-items: center;
+            cursor: pointer;
+            transition: background-color 0.2s;
+        }
+        
+        .student-item:hover {
+            background-color: #f9f9f9;
+        }
+        
+        .student-item.selected {
+            background-color: #e3f2fd;
+        }
+        
+        .student-checkbox {
+            margin-right: 10px;
+        }
+        
+        .student-info {
+            flex-grow: 1;
+        }
+        
+        .student-name {
+            font-weight: 500;
+        }
+        
+        .student-class {
+            font-size: 0.8rem;
+            color: #7f8c8d;
+        }
+        
+        .student-skills {
+            display: flex;
+            margin-top: 5px;
+        }
+        
+        .skill-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            margin-right: 3px;
+        }
+        
+        .skill-1 { background-color: #e74c3c; }
+        .skill-2 { background-color: #e67e22; }
+        .skill-3 { background-color: #f1c40f; }
+        .skill-4 { background-color: #2ecc71; }
+        .skill-5 { background-color: #27ae60; }
+        
+        .actions {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 20px;
+        }
+        
+        .bulk-actions {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .stats {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 10px;
+            font-size: 0.9rem;
+            color: #7f8c8d;
+        }
+        
+        .skills-legend {
+            display: flex;
+            justify-content: center;
+            margin-top: 10px;
+            gap: 15px;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            font-size: 0.8rem;
+        }
+        
+        .legend-color {
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            margin-right: 5px;
+        }
+        
+        @media (max-width: 768px) {
+            .team-config {
+                grid-template-columns: 1fr;
+            }
+            
+            .team-config-inputs {
+                grid-template-columns: 1fr;
+            }
+            
+            .teams-container {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>Team Assignment Tool</h1>
+            <p class="app-description">
+                Upload student data with skills, configure teams by class, and automatically distribute students to create balanced teams. 
+                You can also manually adjust teams and export the results.
+            </p>
+        </header>
+        
+        <div class="card">
+            <h2 class="card-title">1. Upload Student Data</h2>
+            <div class="form-group">
+                <div class="file-upload">
+                    <label class="file-upload-label" for="csv-file">
+                        Choose CSV File
+                    </label>
+                    <input type="file" id="csv-file" accept=".csv">
+                </div>
+            </div>
+            <div id="file-info" class="hidden">
+                <p>Loaded <span id="student-count">0</span> students</p>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2 class="card-title">2. Configure Teams</h2>
+            <div class="team-config">
+                <div class="team-config-inputs">
+                    <div class="form-group">
+                        <label for="class-select">Class</label>
+                        <select id="class-select">
+                            <option value="10">Class 10</option>
+                            <option value="9">Class 9</option>
+                            <option value="8">Class 8</option>
+                            <option value="7">Class 7</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="team-count">Number of Teams</label>
+                        <input type="number" id="team-count" min="1" value="4">
+                    </div>
+                </div>
+                <button id="add-class-teams">Add Teams</button>
+            </div>
+            
+            <div id="team-config-list">
+                <!-- Team configurations will be added here -->
+            </div>
+            
+            <div class="actions">
+                <button id="generate-teams" class="secondary">Generate Teams</button>
+                <button id="reset-teams" class="secondary">Reset</button>
+            </div>
+        </div>
+        
+        <div class="card hidden" id="teams-section">
+            <h2 class="card-title">3. Teams</h2>
+            
+            <div class="bulk-actions hidden" id="bulk-actions">
+                <select id="target-team">
+                    <!-- Options will be populated dynamically -->
+                </select>
+                <button id="move-students">Move Selected Students</button>
+                <button id="clear-selection">Clear Selection</button>
+            </div>
+            
+            <div class="teams-container" id="teams-container">
+                <!-- Teams will be displayed here -->
+            </div>
+            
+            <div class="skills-legend">
+                <div class="legend-item">
+                    <div class="legend-color skill-1"></div>
+                    <span>Beginner (1)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color skill-2"></div>
+                    <span>Basic (2)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color skill-3"></div>
+                    <span>Intermediate (3)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color skill-4"></div>
+                    <span>Advanced (4)</span>
+                </div>
+                <div class="legend-item">
+                    <div class="legend-color skill-5"></div>
+                    <span>Expert (5)</span>
+                </div>
+            </div>
+            
+            <div class="actions">
+                <button id="export-csv">Export Teams as CSV</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global variables
+        let students = [];
+        let teams = [];
+        let selectedStudents = new Set();
+        let teamConfigurations = [];
+        
+        // DOM elements
+        const csvFileInput = document.getElementById('csv-file');
+        const fileInfo = document.getElementById('file-info');
+        const studentCount = document.getElementById('student-count');
+        const classSelect = document.getElementById('class-select');
+        const teamCountInput = document.getElementById('team-count');
+        const addClassTeamsBtn = document.getElementById('add-class-teams');
+        const teamConfigList = document.getElementById('team-config-list');
+        const generateTeamsBtn = document.getElementById('generate-teams');
+        const resetTeamsBtn = document.getElementById('reset-teams');
+        const teamsSection = document.getElementById('teams-section');
+        const teamsContainer = document.getElementById('teams-container');
+        const bulkActions = document.getElementById('bulk-actions');
+        const targetTeamSelect = document.getElementById('target-team');
+        const moveStudentsBtn = document.getElementById('move-students');
+        const clearSelectionBtn = document.getElementById('clear-selection');
+        const exportCsvBtn = document.getElementById('export-csv');
+        
+        // Event listeners
+        csvFileInput.addEventListener('change', handleFileUpload);
+        addClassTeamsBtn.addEventListener('click', addClassTeams);
+        generateTeamsBtn.addEventListener('click', generateTeams);
+        resetTeamsBtn.addEventListener('click', resetTeams);
+        moveStudentsBtn.addEventListener('click', moveSelectedStudents);
+        clearSelectionBtn.addEventListener('click', clearSelection);
+        exportCsvBtn.addEventListener('click', exportTeamsToCSV);
+        
+        // Functions
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                const csvText = e.target.result;
+                parseCSV(csvText);
+            };
+            reader.readAsText(file);
+        }
+        
+        function parseCSV(csvText) {
+            const lines = csvText.split('\n');
+            const headers = lines[0].split(',').map(header => header.trim());
+            
+            students = [];
+            
+            for (let i = 1; i < lines.length; i++) {
+                if (lines[i].trim() === '') continue;
+                
+                const values = parseCSVLine(lines[i]);
+                if (values.length !== headers.length) continue;
+                
+                const student = {
+                    id: i,
+                    firstName: values[1] || '',
+                    lastName: values[2] || '',
+                    class: parseInt(values[3]) || 0,
+                    skills: {}
+                };
+                
+                // Extract skills from columns 4 onwards
+                for (let j = 4; j < headers.length; j++) {
+                    const skillName = extractSkillName(headers[j]);
+                    if (skillName) {
+                        student.skills[skillName] = parseInt(values[j]) || 1;
+                    }
+                }
+                
+                students.push(student);
+            }
+            
+            // Update UI
+            studentCount.textContent = students.length;
+            fileInfo.classList.remove('hidden');
+            
+            // Reset teams when new data is loaded
+            resetTeams();
+        }
+        
+        function parseCSVLine(line) {
+            const result = [];
+            let current = '';
+            let inQuotes = false;
+            
+            for (let i = 0; i < line.length; i++) {
+                const char = line[i];
+                
+                if (char === '"') {
+                    inQuotes = !inQuotes;
+                } else if (char === ',' && !inQuotes) {
+                    result.push(current.trim());
+                    current = '';
+                } else {
+                    current += char;
+                }
+            }
+            
+            result.push(current.trim());
+            return result;
+        }
+        
+        function extractSkillName(header) {
+            // Extract skill name from header like "Skills rate yourself (1 = Beginner, 5 = Expert) [Maths]"
+            const match = header.match(/\[(.*?)\]/);
+            return match ? match[1] : null;
+        }
+        
+        function addClassTeams() {
+            const classValue = parseInt(classSelect.value);
+            const teamCount = parseInt(teamCountInput.value);
+            
+            if (isNaN(classValue) || isNaN(teamCount) || teamCount < 1) {
+                alert('Please enter valid values for class and team count');
+                return;
+            }
+            
+            // Check if this class already has a configuration
+            const existingConfigIndex = teamConfigurations.findIndex(config => config.class === classValue);
+            
+            if (existingConfigIndex !== -1) {
+                // Update existing configuration
+                teamConfigurations[existingConfigIndex].teamCount = teamCount;
+            } else {
+                // Add new configuration
+                teamConfigurations.push({
+                    class: classValue,
+                    teamCount: teamCount
+                });
+            }
+            
+            renderTeamConfigurations();
+        }
+        
+        function renderTeamConfigurations() {
+            teamConfigList.innerHTML = '';
+            
+            if (teamConfigurations.length === 0) {
+                teamConfigList.innerHTML = '<p>No team configurations added yet.</p>';
+                return;
+            }
+            
+            teamConfigurations.forEach((config, index) => {
+                const configElement = document.createElement('div');
+                configElement.className = 'form-group';
+                configElement.innerHTML = `
+                    <div style="display: flex; justify-content: space-between; align-items: center; padding: 10px; background-color: #f8f9fa; border-radius: 4px;">
+                        <span>Class ${config.class}: ${config.teamCount} teams</span>
+                        <button type="button" class="remove-config" data-index="${index}">Remove</button>
+                    </div>
+                `;
+                teamConfigList.appendChild(configElement);
+            });
+            
+            // Add event listeners to remove buttons
+            document.querySelectorAll('.remove-config').forEach(button => {
+                button.addEventListener('click', function() {
+                    const index = parseInt(this.getAttribute('data-index'));
+                    teamConfigurations.splice(index, 1);
+                    renderTeamConfigurations();
+                });
+            });
+        }
+        
+        function generateTeams() {
+            if (students.length === 0) {
+                alert('Please upload student data first');
+                return;
+            }
+            
+            if (teamConfigurations.length === 0) {
+                alert('Please add at least one team configuration');
+                return;
+            }
+            
+            teams = [];
+            
+            // Create teams for each configuration
+            teamConfigurations.forEach(config => {
+                const classStudents = students.filter(student => student.class === config.class);
+                
+                if (classStudents.length === 0) {
+                    console.warn(`No students found for class ${config.class}`);
+                    return;
+                }
+                
+                // Create teams
+                for (let i = 0; i < config.teamCount; i++) {
+                    teams.push({
+                        id: teams.length,
+                        name: `Team ${teams.length + 1} (Class ${config.class})`,
+                        class: config.class,
+                        students: []
+                    });
+                }
+                
+                // Distribute students to teams based on skills
+                distributeStudents(classStudents, teams.slice(-config.teamCount));
+            });
+            
+            renderTeams();
+            teamsSection.classList.remove('hidden');
+        }
+        
+        function distributeStudents(students, targetTeams) {
+            // Sort students by overall skill level (descending)
+            const sortedStudents = [...students].sort((a, b) => {
+                const aAvg = calculateAverageSkill(a);
+                const bAvg = calculateAverageSkill(b);
+                return bAvg - aAvg;
+            });
+            
+            // Distribute students using a round-robin approach for balanced teams
+            for (let i = 0; i < sortedStudents.length; i++) {
+                const student = sortedStudents[i];
+                const teamIndex = i % targetTeams.length;
+                targetTeams[teamIndex].students.push(student);
+            }
+            
+            // Further optimize team balance (this is a simplified approach)
+            optimizeTeamBalance(targetTeams);
+        }
+        
+        function calculateAverageSkill(student) {
+            const skills = Object.values(student.skills);
+            if (skills.length === 0) return 0;
+            return skills.reduce((sum, skill) => sum + skill, 0) / skills.length;
+        }
+        
+        function optimizeTeamBalance(teams) {
+            // This is a simplified balancing algorithm
+            // In a real application, you might use more sophisticated approaches
+            
+            const maxIterations = 100;
+            let iterations = 0;
+            
+            while (iterations < maxIterations) {
+                let improved = false;
+                
+                // Calculate current team averages
+                const teamAverages = teams.map(team => {
+                    if (team.students.length === 0) return {};
+                    
+                    const skillSums = {};
+                    const skillCounts = {};
+                    
+                    team.students.forEach(student => {
+                        Object.entries(student.skills).forEach(([skill, value]) => {
+                            skillSums[skill] = (skillSums[skill] || 0) + value;
+                            skillCounts[skill] = (skillCounts[skill] || 0) + 1;
+                        });
+                    });
+                    
+                    const averages = {};
+                    Object.keys(skillSums).forEach(skill => {
+                        averages[skill] = skillSums[skill] / skillCounts[skill];
+                    });
+                    
+                    return averages;
+                });
+                
+                // Try to swap students between teams to improve balance
+                for (let i = 0; i < teams.length; i++) {
+                    for (let j = i + 1; j < teams.length; j++) {
+                        for (let si = 0; si < teams[i].students.length; si++) {
+                            for (let sj = 0; sj < teams[j].students.length; sj++) {
+                                // Calculate potential new averages if we swap students
+                                const studentI = teams[i].students[si];
+                                const studentJ = teams[j].students[sj];
+                                
+                                // Skip if students are too similar
+                                if (Math.abs(calculateAverageSkill(studentI) - calculateAverageSkill(studentJ)) < 0.5) {
+                                    continue;
+                                }
+                                
+                                // Calculate current imbalance
+                                const currentImbalance = calculateTeamImbalance(teamAverages[i], teamAverages[j]);
+                                
+                                // Calculate potential new averages
+                                const newAvgI = calculateNewTeamAverage(teamAverages[i], teams[i].students.length, studentI, studentJ);
+                                const newAvgJ = calculateNewTeamAverage(teamAverages[j], teams[j].students.length, studentJ, studentI);
+                                
+                                // Calculate potential imbalance
+                                const potentialImbalance = calculateTeamImbalance(newAvgI, newAvgJ);
+                                
+                                // If imbalance improves, swap students
+                                if (potentialImbalance < currentImbalance) {
+                                    // Swap students
+                                    teams[i].students[si] = studentJ;
+                                    teams[j].students[sj] = studentI;
+                                    improved = true;
+                                    break;
+                                }
+                            }
+                            if (improved) break;
+                        }
+                        if (improved) break;
+                    }
+                    if (improved) break;
+                }
+                
+                if (!improved) break;
+                iterations++;
+            }
+        }
+        
+        function calculateTeamImbalance(avg1, avg2) {
+            // Calculate the imbalance between two teams
+            let imbalance = 0;
+            const allSkills = new Set([...Object.keys(avg1), ...Object.keys(avg2)]);
+            
+            allSkills.forEach(skill => {
+                const val1 = avg1[skill] || 0;
+                const val2 = avg2[skill] || 0;
+                imbalance += Math.abs(val1 - val2);
+            });
+            
+            return imbalance;
+        }
+        
+        function calculateNewTeamAverage(currentAvg, teamSize, removeStudent, addStudent) {
+            const newAvg = {...currentAvg};
+            
+            // Remove the student being swapped out
+            Object.keys(removeStudent.skills).forEach(skill => {
+                const currentSum = (newAvg[skill] || 0) * teamSize;
+                newAvg[skill] = (currentSum - removeStudent.skills[skill]) / teamSize;
+            });
+            
+            // Add the student being swapped in
+            Object.keys(addStudent.skills).forEach(skill => {
+                const currentSum = (newAvg[skill] || 0) * teamSize;
+                newAvg[skill] = (currentSum + addStudent.skills[skill]) / teamSize;
+            });
+            
+            return newAvg;
+        }
+        
+        function renderTeams() {
+            teamsContainer.innerHTML = '';
+            targetTeamSelect.innerHTML = '';
+            
+            teams.forEach(team => {
+                const teamCard = document.createElement('div');
+                teamCard.className = 'team-card';
+                
+                // Calculate team strength
+                const teamStrength = calculateTeamStrength(team);
+                
+                teamCard.innerHTML = `
+                    <div class="team-header">
+                        <div class="team-name">${team.name}</div>
+                        <div class="team-strength">
+                            <div class="strength-bar">
+                                <div class="strength-fill" style="width: ${teamStrength.percentage}%; background-color: ${teamStrength.color};"></div>
+                            </div>
+                            <span>${teamStrength.text}</span>
+                        </div>
+                    </div>
+                    <div class="team-students">
+                        ${team.students.map(student => `
+                            <div class="student-item" data-student-id="${student.id}" data-team-id="${team.id}">
+                                <input type="checkbox" class="student-checkbox" data-student-id="${student.id}">
+                                <div class="student-info">
+                                    <div class="student-name">${student.firstName} ${student.lastName}</div>
+                                    <div class="student-class">Class ${student.class}</div>
+                                    <div class="student-skills">
+                                        ${Object.entries(student.skills).map(([skill, level]) => 
+                                            `<div class="skill-dot skill-${level}" title="${skill}: ${level}"></div>`
+                                        ).join('')}
+                                    </div>
+                                </div>
+                            </div>
+                        `).join('')}
+                    </div>
+                    <div class="stats">
+                        <span>${team.students.length} students</span>
+                        <span>Avg: ${teamStrength.average.toFixed(1)}</span>
+                    </div>
+                `;
+                
+                teamsContainer.appendChild(teamCard);
+                
+                // Add to target team select
+                const option = document.createElement('option');
+                option.value = team.id;
+                option.textContent = team.name;
+                targetTeamSelect.appendChild(option);
+            });
+            
+            // Add event listeners to student checkboxes
+            document.querySelectorAll('.student-checkbox').forEach(checkbox => {
+                checkbox.addEventListener('change', function() {
+                    const studentId = parseInt(this.getAttribute('data-student-id'));
+                    
+                    if (this.checked) {
+                        selectedStudents.add(studentId);
+                    } else {
+                        selectedStudents.delete(studentId);
+                    }
+                    
+                    // Update UI
+                    updateSelectionUI();
+                });
+            });
+            
+            // Add event listeners to student items for selection
+            document.querySelectorAll('.student-item').forEach(item => {
+                item.addEventListener('click', function(e) {
+                    if (e.target.type === 'checkbox') return;
+                    
+                    const studentId = parseInt(this.getAttribute('data-student-id'));
+                    const checkbox = this.querySelector('.student-checkbox');
+                    
+                    if (selectedStudents.has(studentId)) {
+                        selectedStudents.delete(studentId);
+                        checkbox.checked = false;
+                    } else {
+                        selectedStudents.add(studentId);
+                        checkbox.checked = true;
+                    }
+                    
+                    // Update UI
+                    updateSelectionUI();
+                });
+            });
+        }
+        
+        function calculateTeamStrength(team) {
+            if (team.students.length === 0) {
+                return {
+                    average: 0,
+                    percentage: 0,
+                    color: '#95a5a6',
+                    text: 'No students'
+                };
+            }
+            
+            // Calculate average skill level across all students and skills
+            let totalSkill = 0;
+            let skillCount = 0;
+            
+            team.students.forEach(student => {
+                Object.values(student.skills).forEach(skill => {
+                    totalSkill += skill;
+                    skillCount++;
+                });
+            });
+            
+            const average = totalSkill / skillCount;
+            const percentage = (average / 5) * 100;
+            
+            // Determine color and text based on average
+            let color, text;
+            if (average >= 4) {
+                color = '#27ae60';
+                text = 'Strong';
+            } else if (average >= 3) {
+                color = '#2ecc71';
+                text = 'Good';
+            } else if (average >= 2) {
+                color = '#f39c12';
+                text = 'Average';
+            } else {
+                color = '#e74c3c';
+                text = 'Weak';
+            }
+            
+            return {
+                average,
+                percentage,
+                color,
+                text
+            };
+        }
+        
+        function updateSelectionUI() {
+            // Show/hide bulk actions
+            if (selectedStudents.size > 0) {
+                bulkActions.classList.remove('hidden');
+            } else {
+                bulkActions.classList.add('hidden');
+            }
+            
+            // Update selected state for student items
+            document.querySelectorAll('.student-item').forEach(item => {
+                const studentId = parseInt(item.getAttribute('data-student-id'));
+                if (selectedStudents.has(studentId)) {
+                    item.classList.add('selected');
+                } else {
+                    item.classList.remove('selected');
+                }
+            });
+        }
+        
+        function moveSelectedStudents() {
+            if (selectedStudents.size === 0) {
+                alert('Please select students to move');
+                return;
+            }
+            
+            const targetTeamId = parseInt(targetTeamSelect.value);
+            if (isNaN(targetTeamId)) {
+                alert('Please select a target team');
+                return;
+            }
+            
+            // Find target team
+            const targetTeam = teams.find(team => team.id === targetTeamId);
+            if (!targetTeam) {
+                alert('Target team not found');
+                return;
+            }
+            
+            // Move selected students to target team
+            teams.forEach(team => {
+                team.students = team.students.filter(student => {
+                    if (selectedStudents.has(student.id)) {
+                        // Move to target team
+                        targetTeam.students.push(student);
+                        return false;
+                    }
+                    return true;
+                });
+            });
+            
+            // Clear selection
+            clearSelection();
+            
+            // Re-render teams
+            renderTeams();
+        }
+        
+        function clearSelection() {
+            selectedStudents.clear();
+            updateSelectionUI();
+        }
+        
+        function resetTeams() {
+            teams = [];
+            teamConfigurations = [];
+            selectedStudents.clear();
+            teamsSection.classList.add('hidden');
+            renderTeamConfigurations();
+            updateSelectionUI();
+        }
+        
+        function exportTeamsToCSV() {
+            if (teams.length === 0) {
+                alert('No teams to export');
+                return;
+            }
+            
+            let csvContent = 'Team,Class,First Name,Last Name';
+            
+            // Add skill columns
+            if (students.length > 0) {
+                const skills = Object.keys(students[0].skills);
+                skills.forEach(skill => {
+                    csvContent += `,${skill}`;
+                });
+            }
+            
+            csvContent += '\n';
+            
+            // Add team data
+            teams.forEach(team => {
+                team.students.forEach(student => {
+                    csvContent += `"${team.name}",${team.class},"${student.firstName}","${student.lastName}"`;
+                    
+                    // Add skill values
+                    if (students.length > 0) {
+                        const skills = Object.keys(students[0].skills);
+                        skills.forEach(skill => {
+                            csvContent += `,${student.skills[skill] || ''}`;
+                        });
+                    }
+                    
+                    csvContent += '\n';
+                });
+            });
+            
+            // Create and download CSV file
+            const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.setAttribute('href', url);
+            link.setAttribute('download', 'teams.csv');
+            link.style.visibility = 'hidden';
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+        
+        // Initialize
+        renderTeamConfigurations();
+    </script>
+</body>
+</html>
