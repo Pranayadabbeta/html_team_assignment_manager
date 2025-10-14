@@ -489,6 +489,7 @@
             display: flex;
             flex-direction: column;
             gap: 10px;
+            margin-bottom: 15px;
         }
         
         .skill-bar {
@@ -546,6 +547,96 @@
         .fairness-poor {
             color: var(--danger-color);
             font-weight: 600;
+        }
+        
+        .student-skill-list {
+            margin-top: 15px;
+            border-top: 1px solid #eee;
+            padding-top: 15px;
+        }
+        
+        .student-skill-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px 0;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        
+        .student-skill-name {
+            font-weight: 500;
+        }
+        
+        .student-skill-value {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .skill-edit-input {
+            width: 50px;
+            padding: 5px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            text-align: center;
+        }
+        
+        .edit-skill-btn {
+            background: none;
+            border: none;
+            color: var(--primary-color);
+            cursor: pointer;
+            font-size: 0.9rem;
+            padding: 2px 5px;
+        }
+        
+        .edit-skill-btn:hover {
+            color: var(--secondary-color);
+        }
+        
+        .save-skill-btn {
+            background: var(--success-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 0.8rem;
+        }
+        
+        .cancel-skill-btn {
+            background: var(--danger-color);
+            color: white;
+            border: none;
+            border-radius: 4px;
+            padding: 5px 10px;
+            cursor: pointer;
+            font-size: 0.8rem;
+            margin-left: 5px;
+        }
+        
+        .student-analysis-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+        
+        .student-analysis-name {
+            font-weight: 500;
+        }
+        
+        .student-analysis-skill {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .student-analysis-value {
+            font-weight: 600;
+            min-width: 30px;
+            text-align: center;
         }
         
         @media (max-width: 768px) {
@@ -717,6 +808,8 @@
         let teamConfigurations = [];
         let availableClasses = [7, 8, 9, 10, 11]; // Default classes, will be updated from CSV
         let currentSkillFilter = 'all'; // Current skill filter for analysis
+        let editingStudentId = null; // Track which student is being edited
+        let editingSkill = null; // Track which skill is being edited
         
         // DOM elements
         const studentCsvFileInput = document.getElementById('student-csv-file');
@@ -1491,6 +1584,116 @@
                     updateSelectionUI();
                 });
             });
+            
+            // Add edit skill functionality
+            addEditSkillFunctionality();
+        }
+        
+        function addEditSkillFunctionality() {
+            // Add edit buttons to each student item
+            document.querySelectorAll('.student-item').forEach(item => {
+                const studentId = parseInt(item.getAttribute('data-student-id'));
+                const student = findStudentById(studentId);
+                
+                if (student) {
+                    const editButton = document.createElement('button');
+                    editButton.className = 'edit-skill-btn';
+                    editButton.innerHTML = '✏️';
+                    editButton.title = 'Edit Skills';
+                    editButton.addEventListener('click', (e) => {
+                        e.stopPropagation();
+                        openSkillEditor(student);
+                    });
+                    
+                    item.querySelector('.student-info').appendChild(editButton);
+                }
+            });
+        }
+        
+        function openSkillEditor(student) {
+            // Create modal for skill editing
+            const modal = document.createElement('div');
+            modal.style.position = 'fixed';
+            modal.style.top = '0';
+            modal.style.left = '0';
+            modal.style.width = '100%';
+            modal.style.height = '100%';
+            modal.style.backgroundColor = 'rgba(0,0,0,0.5)';
+            modal.style.display = 'flex';
+            modal.style.justifyContent = 'center';
+            modal.style.alignItems = 'center';
+            modal.style.zIndex = '1000';
+            
+            const modalContent = document.createElement('div');
+            modalContent.style.backgroundColor = 'white';
+            modalContent.style.padding = '20px';
+            modalContent.style.borderRadius = '8px';
+            modalContent.style.width = '400px';
+            modalContent.style.maxWidth = '90%';
+            modalContent.style.maxHeight = '80%';
+            modalContent.style.overflowY = 'auto';
+            
+            modalContent.innerHTML = `
+                <h3>Edit Skills for ${student.firstName} ${student.lastName}</h3>
+                <div class="student-skill-list">
+                    ${Object.entries(student.skills).map(([skill, level]) => `
+                        <div class="student-skill-item">
+                            <div class="student-skill-name">${skill}</div>
+                            <div class="student-skill-value">
+                                <input type="number" class="skill-edit-input" min="1" max="5" value="${level}" data-skill="${skill}">
+                            </div>
+                        </div>
+                    `).join('')}
+                </div>
+                <div style="margin-top: 20px; display: flex; gap: 10px; justify-content: flex-end;">
+                    <button class="save-skill-btn">Save Changes</button>
+                    <button class="cancel-skill-btn">Cancel</button>
+                </div>
+            `;
+            
+            modal.appendChild(modalContent);
+            document.body.appendChild(modal);
+            
+            // Event listeners for modal buttons
+            modalContent.querySelector('.save-skill-btn').addEventListener('click', () => {
+                saveSkillChanges(student, modalContent);
+                modal.remove();
+                renderTeams();
+                renderAnalysis();
+            });
+            
+            modalContent.querySelector('.cancel-skill-btn').addEventListener('click', () => {
+                modal.remove();
+            });
+            
+            // Close modal when clicking outside
+            modal.addEventListener('click', (e) => {
+                if (e.target === modal) {
+                    modal.remove();
+                }
+            });
+        }
+        
+        function saveSkillChanges(student, modalContent) {
+            const inputs = modalContent.querySelectorAll('.skill-edit-input');
+            inputs.forEach(input => {
+                const skill = input.getAttribute('data-skill');
+                const newValue = parseInt(input.value);
+                if (newValue >= 1 && newValue <= 5) {
+                    student.skills[skill] = newValue;
+                }
+            });
+        }
+        
+        function findStudentById(studentId) {
+            for (const team of teams) {
+                for (const student of team.students) {
+                    if (student.id === studentId) {
+                        return student;
+                    }
+                }
+            }
+            return null;
         }
         
         function calculateTeamStrength(team) {
@@ -1773,6 +1976,31 @@
                 // Calculate fairness rating for this team
                 const fairnessRating = getFairnessRating(teamAverages, teamSkillAverages, currentSkillFilter);
                 
+                // Add individual student analysis for the filtered skill
+                let studentAnalysisHTML = '';
+                if (currentSkillFilter !== 'all') {
+                    studentAnalysisHTML = `
+                        <div class="student-skill-list">
+                            <h4>Individual ${currentSkillFilter} Skills:</h4>
+                            ${team.students.map(student => {
+                                const skillValue = student.skills[currentSkillFilter] || 0;
+                                const color = getSkillColor(skillValue);
+                                return `
+                                    <div class="student-analysis-item">
+                                        <div class="student-analysis-name">${student.firstName} ${student.lastName}</div>
+                                        <div class="student-analysis-skill">
+                                            <div class="skill-progress" style="width: 100px;">
+                                                <div class="skill-progress-fill" style="width: ${(skillValue/5)*100}%; background-color: ${color};"></div>
+                                            </div>
+                                            <div class="student-analysis-value">${skillValue}</div>
+                                        </div>
+                                    </div>
+                                `;
+                            }).join('')}
+                        </div>
+                    `;
+                }
+                
                 analysisCard.innerHTML = `
                     <div class="team-analysis-header">
                         <div class="team-analysis-name">${team.name}</div>
@@ -1780,6 +2008,7 @@
                     <div class="skill-bars">
                         ${skillBarsHTML}
                     </div>
+                    ${studentAnalysisHTML}
                     <div class="fairness-indicator">
                         Fairness: <span class="fairness-${fairnessRating}">${fairnessRating.toUpperCase()}</span>
                     </div>
