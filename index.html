@@ -429,6 +429,7 @@
             </div>
             <div id="file-info" class="hidden">
                 <p>Loaded <span id="student-count">0</span> students</p>
+                <div id="csv-preview"></div>
             </div>
         </div>
         
@@ -519,12 +520,13 @@
         let teams = [];
         let selectedStudents = new Set();
         let teamConfigurations = [];
-        let availableClasses = [7, 8, 9, 10]; // Default classes, will be updated from CSV
+        let availableClasses = [7, 8, 9, 10, 11]; // Default classes, will be updated from CSV
         
         // DOM elements
         const csvFileInput = document.getElementById('csv-file');
         const fileInfo = document.getElementById('file-info');
         const studentCount = document.getElementById('student-count');
+        const csvPreview = document.getElementById('csv-preview');
         const classSelectDropdown = document.getElementById('class-select-dropdown');
         const classSelectOptions = document.getElementById('class-select-options');
         const selectedClassesContainer = document.getElementById('selected-classes');
@@ -575,19 +577,36 @@
         }
         
         function parseCSV(csvText) {
-            const lines = csvText.split('\n');
-            const headers = lines[0].split(',').map(header => header.trim());
+            console.log("Raw CSV text:", csvText);
+            
+            const lines = csvText.split('\n').filter(line => line.trim() !== '');
+            console.log("Lines:", lines);
+            
+            if (lines.length < 2) {
+                alert('CSV file is empty or has no data rows');
+                return;
+            }
+            
+            const headers = parseCSVLine(lines[0]);
+            console.log("Headers:", headers);
             
             students = [];
             
             for (let i = 1; i < lines.length; i++) {
-                if (lines[i].trim() === '') continue;
+                const line = lines[i].trim();
+                if (line === '') continue;
                 
-                const values = parseCSVLine(lines[i]);
-                if (values.length !== headers.length) continue;
+                const values = parseCSVLine(line);
+                console.log(`Row ${i} values:`, values);
+                
+                if (values.length < 4) {
+                    console.warn(`Skipping row ${i}: insufficient columns`);
+                    continue;
+                }
                 
                 const student = {
                     id: i,
+                    timestamp: values[0] || '',
                     firstName: values[1] || '',
                     lastName: values[2] || '',
                     class: parseInt(values[3]) || 0,
@@ -595,15 +614,18 @@
                 };
                 
                 // Extract skills from columns 4 onwards
-                for (let j = 4; j < headers.length; j++) {
+                for (let j = 4; j < Math.min(headers.length, values.length); j++) {
                     const skillName = extractSkillName(headers[j]);
                     if (skillName) {
                         student.skills[skillName] = parseInt(values[j]) || 1;
                     }
                 }
                 
+                console.log("Parsed student:", student);
                 students.push(student);
             }
+            
+            console.log("Total students parsed:", students.length);
             
             // Update available classes from student data
             updateAvailableClasses();
@@ -611,6 +633,9 @@
             // Update UI
             studentCount.textContent = students.length;
             fileInfo.classList.remove('hidden');
+            
+            // Show CSV preview
+            showCSVPreview();
             
             // Reset teams when new data is loaded
             resetTeams();
@@ -620,12 +645,16 @@
             const result = [];
             let current = '';
             let inQuotes = false;
+            let quoteChar = '';
             
             for (let i = 0; i < line.length; i++) {
                 const char = line[i];
                 
-                if (char === '"') {
-                    inQuotes = !inQuotes;
+                if ((char === '"' || char === "'") && !inQuotes) {
+                    inQuotes = true;
+                    quoteChar = char;
+                } else if (char === quoteChar && inQuotes) {
+                    inQuotes = false;
                 } else if (char === ',' && !inQuotes) {
                     result.push(current.trim());
                     current = '';
@@ -634,14 +663,48 @@
                 }
             }
             
+            // Add the last field
             result.push(current.trim());
+            
             return result;
         }
         
         function extractSkillName(header) {
             // Extract skill name from header like "Skills rate yourself (1 = Beginner, 5 = Expert) [Maths]"
             const match = header.match(/\[(.*?)\]/);
-            return match ? match[1] : null;
+            return match ? match[1] : header;
+        }
+        
+        function showCSVPreview() {
+            if (students.length === 0) {
+                csvPreview.innerHTML = '<p>No students loaded. Check CSV format.</p>';
+                return;
+            }
+            
+            let previewHTML = '<div style="margin-top: 10px; max-height: 200px; overflow-y: auto; border: 1px solid #ddd; padding: 10px; border-radius: 4px;">';
+            previewHTML += '<p><strong>Loaded students:</strong></p>';
+            previewHTML += '<table style="width: 100%; border-collapse: collapse;">';
+            previewHTML += '<thead><tr><th style="border: 1px solid #ddd; padding: 5px;">Name</th><th style="border: 1px solid #ddd; padding: 5px;">Class</th><th style="border: 1px solid #ddd; padding: 5px;">Skills</th></tr></thead>';
+            previewHTML += '<tbody>';
+            
+            students.slice(0, 10).forEach(student => { // Show first 10 students
+                const skillsList = Object.entries(student.skills).map(([skill, level]) => 
+                    `${skill}: ${level}`
+                ).join(', ');
+                
+                previewHTML += `<tr>
+                    <td style="border: 1px solid #ddd; padding: 5px;">${student.firstName} ${student.lastName}</td>
+                    <td style="border: 1px solid #ddd; padding: 5px;">${student.class}</td>
+                    <td style="border: 1px solid #ddd; padding: 5px;">${skillsList}</td>
+                </tr>`;
+            });
+            
+            if (students.length > 10) {
+                previewHTML += `<tr><td colspan="3" style="text-align: center; border: 1px solid #ddd; padding: 5px;">... and ${students.length - 10} more students</td></tr>`;
+            }
+            
+            previewHTML += '</tbody></table></div>';
+            csvPreview.innerHTML = previewHTML;
         }
         
         function updateAvailableClasses() {
@@ -827,6 +890,7 @@
                 
                 if (classStudents.length === 0) {
                     console.warn(`No students found for classes ${config.classes.join(', ')}`);
+                    alert(`No students found for classes ${config.classes.join(', ')}`);
                     return;
                 }
                 
