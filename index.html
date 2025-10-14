@@ -29,7 +29,7 @@
         }
         
         .container {
-            max-width: 1200px;
+            max-width: 1400px;
             margin: 0 auto;
             padding: 20px;
         }
@@ -394,6 +394,160 @@
             color: #7f8c8d;
         }
         
+        .class-stats {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .class-stat-item {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+        
+        .class-stat-label {
+            font-weight: 600;
+            color: var(--dark-color);
+        }
+        
+        .class-stat-value {
+            background-color: var(--primary-color);
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+        }
+        
+        .analysis-section {
+            margin-top: 30px;
+        }
+        
+        .skill-filter {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+        }
+        
+        .skill-filter-btn {
+            padding: 8px 15px;
+            background-color: var(--light-color);
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .skill-filter-btn.active {
+            background-color: var(--primary-color);
+            color: white;
+            border-color: var(--primary-color);
+        }
+        
+        .skill-filter-btn:hover {
+            background-color: var(--secondary-color);
+            color: white;
+        }
+        
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+            gap: 20px;
+        }
+        
+        .team-analysis-card {
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            padding: 15px;
+            background-color: white;
+        }
+        
+        .team-analysis-header {
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            margin-bottom: 15px;
+            padding-bottom: 10px;
+            border-bottom: 1px solid #eee;
+        }
+        
+        .team-analysis-name {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: var(--dark-color);
+        }
+        
+        .skill-bars {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .skill-bar {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+        
+        .skill-label {
+            min-width: 80px;
+            font-size: 0.9rem;
+            font-weight: 500;
+        }
+        
+        .skill-progress {
+            flex-grow: 1;
+            height: 20px;
+            background-color: #ecf0f1;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .skill-progress-fill {
+            height: 100%;
+            border-radius: 10px;
+            transition: width 0.3s ease;
+        }
+        
+        .skill-value {
+            min-width: 30px;
+            text-align: right;
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+        
+        .fairness-indicator {
+            margin-top: 15px;
+            padding: 10px;
+            background-color: #f8f9fa;
+            border-radius: 4px;
+            font-size: 0.9rem;
+        }
+        
+        .fairness-good {
+            color: var(--success-color);
+            font-weight: 600;
+        }
+        
+        .fairness-fair {
+            color: var(--warning-color);
+            font-weight: 600;
+        }
+        
+        .fairness-poor {
+            color: var(--danger-color);
+            font-weight: 600;
+        }
+        
         @media (max-width: 768px) {
             .upload-options {
                 grid-template-columns: 1fr;
@@ -413,6 +567,10 @@
             
             .bulk-actions {
                 flex-direction: column;
+            }
+            
+            .analysis-grid {
+                grid-template-columns: 1fr;
             }
         }
     </style>
@@ -451,6 +609,9 @@
             </div>
             <div id="file-info" class="hidden">
                 <p>Loaded <span id="student-count">0</span> students</p>
+                <div id="class-stats" class="class-stats">
+                    <!-- Class statistics will be populated here -->
+                </div>
                 <div id="csv-preview"></div>
             </div>
         </div>
@@ -534,6 +695,18 @@
                 <button id="export-csv">Export Teams as CSV</button>
             </div>
         </div>
+
+        <div class="card hidden" id="analysis-section">
+            <h2 class="card-title">4. Team Analysis</h2>
+            
+            <div class="skill-filter" id="skill-filter">
+                <!-- Skill filter buttons will be populated here -->
+            </div>
+            
+            <div class="analysis-grid" id="analysis-grid">
+                <!-- Team analysis cards will be populated here -->
+            </div>
+        </div>
     </div>
 
     <script>
@@ -543,12 +716,14 @@
         let selectedStudents = new Set();
         let teamConfigurations = [];
         let availableClasses = [7, 8, 9, 10, 11]; // Default classes, will be updated from CSV
+        let currentSkillFilter = 'all'; // Current skill filter for analysis
         
         // DOM elements
         const studentCsvFileInput = document.getElementById('student-csv-file');
         const teamCsvFileInput = document.getElementById('team-csv-file');
         const fileInfo = document.getElementById('file-info');
         const studentCount = document.getElementById('student-count');
+        const classStats = document.getElementById('class-stats');
         const csvPreview = document.getElementById('csv-preview');
         const classSelectDropdown = document.getElementById('class-select-dropdown');
         const classSelectOptions = document.getElementById('class-select-options');
@@ -565,6 +740,9 @@
         const moveStudentsBtn = document.getElementById('move-students');
         const clearSelectionBtn = document.getElementById('clear-selection');
         const exportCsvBtn = document.getElementById('export-csv');
+        const analysisSection = document.getElementById('analysis-section');
+        const skillFilter = document.getElementById('skill-filter');
+        const analysisGrid = document.getElementById('analysis-grid');
         
         // Event listeners
         studentCsvFileInput.addEventListener('change', handleStudentFileUpload);
@@ -667,6 +845,7 @@
             updateAvailableClasses();
             
             // Update UI
+            updateClassStats();
             studentCount.textContent = students.length;
             fileInfo.classList.remove('hidden');
             
@@ -675,6 +854,31 @@
             
             // Reset teams when new data is loaded
             resetTeams();
+        }
+        
+        function updateClassStats() {
+            // Count students per class
+            const classCounts = {};
+            students.forEach(student => {
+                if (student.class) {
+                    classCounts[student.class] = (classCounts[student.class] || 0) + 1;
+                }
+            });
+            
+            // Sort classes numerically
+            const sortedClasses = Object.keys(classCounts).sort((a, b) => a - b);
+            
+            // Update UI
+            classStats.innerHTML = '';
+            sortedClasses.forEach(classNum => {
+                const statItem = document.createElement('div');
+                statItem.className = 'class-stat-item';
+                statItem.innerHTML = `
+                    <span class="class-stat-label">Class ${classNum}:</span>
+                    <span class="class-stat-value">${classCounts[classNum]} students</span>
+                `;
+                classStats.appendChild(statItem);
+            });
         }
         
         function parseTeamCSV(csvText) {
@@ -777,6 +981,7 @@
             
             // Update available classes from imported data
             updateAvailableClasses();
+            updateClassStats();
             
             // Update UI
             studentCount.textContent = students.length;
@@ -789,6 +994,7 @@
             // Render team configurations and teams
             renderTeamConfigurations();
             renderTeams();
+            renderAnalysis();
         }
         
         function parseCSVLine(line) {
@@ -1060,6 +1266,7 @@
             
             renderTeams();
             teamsSection.classList.remove('hidden');
+            renderAnalysis();
         }
         
         function distributeStudents(students, targetTeams) {
@@ -1389,6 +1596,7 @@
             
             // Re-render teams
             renderTeams();
+            renderAnalysis();
         }
         
         function clearSelection() {
@@ -1401,6 +1609,7 @@
             teamConfigurations = [];
             selectedStudents.clear();
             teamsSection.classList.add('hidden');
+            analysisSection.classList.add('hidden');
             renderTeamConfigurations();
             updateSelectionUI();
         }
@@ -1450,6 +1659,182 @@
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+        }
+        
+        function renderAnalysis() {
+            if (teams.length === 0) return;
+            
+            analysisSection.classList.remove('hidden');
+            
+            // Get all available skills
+            const allSkills = new Set();
+            students.forEach(student => {
+                Object.keys(student.skills).forEach(skill => {
+                    allSkills.add(skill);
+                });
+            });
+            
+            const skillsArray = Array.from(allSkills);
+            
+            // Render skill filter buttons
+            renderSkillFilter(skillsArray);
+            
+            // Render team analysis
+            renderTeamAnalysis(skillsArray);
+        }
+        
+        function renderSkillFilter(skills) {
+            skillFilter.innerHTML = '';
+            
+            // Add "All Skills" button
+            const allButton = document.createElement('button');
+            allButton.className = `skill-filter-btn ${currentSkillFilter === 'all' ? 'active' : ''}`;
+            allButton.textContent = 'All Skills';
+            allButton.addEventListener('click', () => {
+                currentSkillFilter = 'all';
+                renderSkillFilter(skills);
+                renderTeamAnalysis(skills);
+            });
+            skillFilter.appendChild(allButton);
+            
+            // Add individual skill buttons
+            skills.forEach(skill => {
+                const button = document.createElement('button');
+                button.className = `skill-filter-btn ${currentSkillFilter === skill ? 'active' : ''}`;
+                button.textContent = skill;
+                button.addEventListener('click', () => {
+                    currentSkillFilter = skill;
+                    renderSkillFilter(skills);
+                    renderTeamAnalysis(skills);
+                });
+                skillFilter.appendChild(button);
+            });
+        }
+        
+        function renderTeamAnalysis(skills) {
+            analysisGrid.innerHTML = '';
+            
+            // Calculate skill averages for all teams
+            const teamSkillAverages = teams.map(team => {
+                const averages = {};
+                skills.forEach(skill => {
+                    const skillValues = team.students.map(student => student.skills[skill] || 0);
+                    averages[skill] = skillValues.length > 0 ? 
+                        skillValues.reduce((sum, val) => sum + val, 0) / skillValues.length : 0;
+                });
+                return averages;
+            });
+            
+            // Calculate fairness metrics
+            const fairness = calculateFairness(teamSkillAverages, skills);
+            
+            teams.forEach((team, index) => {
+                const analysisCard = document.createElement('div');
+                analysisCard.className = 'team-analysis-card';
+                
+                const teamAverages = teamSkillAverages[index];
+                
+                let skillBarsHTML = '';
+                
+                if (currentSkillFilter === 'all') {
+                    // Show all skills
+                    skills.forEach(skill => {
+                        const value = teamAverages[skill];
+                        const percentage = (value / 5) * 100;
+                        const color = getSkillColor(value);
+                        
+                        skillBarsHTML += `
+                            <div class="skill-bar">
+                                <div class="skill-label">${skill}</div>
+                                <div class="skill-progress">
+                                    <div class="skill-progress-fill" style="width: ${percentage}%; background-color: ${color};"></div>
+                                </div>
+                                <div class="skill-value">${value.toFixed(1)}</div>
+                            </div>
+                        `;
+                    });
+                } else {
+                    // Show only selected skill
+                    const value = teamAverages[currentSkillFilter];
+                    const percentage = (value / 5) * 100;
+                    const color = getSkillColor(value);
+                    
+                    skillBarsHTML += `
+                        <div class="skill-bar">
+                            <div class="skill-label">${currentSkillFilter}</div>
+                            <div class="skill-progress">
+                                <div class="skill-progress-fill" style="width: ${percentage}%; background-color: ${color};"></div>
+                            </div>
+                            <div class="skill-value">${value.toFixed(1)}</div>
+                        </div>
+                    `;
+                }
+                
+                // Calculate fairness rating for this team
+                const fairnessRating = getFairnessRating(teamAverages, teamSkillAverages, currentSkillFilter);
+                
+                analysisCard.innerHTML = `
+                    <div class="team-analysis-header">
+                        <div class="team-analysis-name">${team.name}</div>
+                    </div>
+                    <div class="skill-bars">
+                        ${skillBarsHTML}
+                    </div>
+                    <div class="fairness-indicator">
+                        Fairness: <span class="fairness-${fairnessRating}">${fairnessRating.toUpperCase()}</span>
+                    </div>
+                `;
+                
+                analysisGrid.appendChild(analysisCard);
+            });
+        }
+        
+        function getSkillColor(value) {
+            if (value >= 4) return '#27ae60';
+            if (value >= 3) return '#2ecc71';
+            if (value >= 2) return '#f39c12';
+            return '#e74c3c';
+        }
+        
+        function calculateFairness(teamSkillAverages, skills) {
+            const fairness = {};
+            
+            skills.forEach(skill => {
+                const values = teamSkillAverages.map(avg => avg[skill]);
+                const max = Math.max(...values);
+                const min = Math.min(...values);
+                const range = max - min;
+                
+                if (range <= 0.5) fairness[skill] = 'good';
+                else if (range <= 1.0) fairness[skill] = 'fair';
+                else fairness[skill] = 'poor';
+            });
+            
+            return fairness;
+        }
+        
+        function getFairnessRating(teamAverages, allTeamAverages, skillFilter) {
+            if (skillFilter === 'all') {
+                // Overall fairness based on all skills
+                const ranges = Object.keys(teamAverages).map(skill => {
+                    const values = allTeamAverages.map(avg => avg[skill]);
+                    return Math.max(...values) - Math.min(...values);
+                });
+                
+                const avgRange = ranges.reduce((sum, range) => sum + range, 0) / ranges.length;
+                
+                if (avgRange <= 0.5) return 'good';
+                if (avgRange <= 1.0) return 'fair';
+                return 'poor';
+            } else {
+                // Specific skill fairness
+                const values = allTeamAverages.map(avg => avg[skillFilter]);
+                const range = Math.max(...values) - Math.min(...values);
+                
+                if (range <= 0.5) return 'good';
+                if (range <= 1.0) return 'fair';
+                return 'poor';
+            }
         }
     </script>
 </body>
