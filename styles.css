@@ -579,6 +579,46 @@ button.secondary:hover {
     min-width: 30px;
     text-align: center;
 }
+/* Role selection cards */
+.role-card {
+    border: 2px solid #ddd;
+    border-radius: 8px;
+    padding: 20px;
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.role-card:hover {
+    transform: translateY(-5px);
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+}
+
+.role-card.team-creator {
+    border-color: #3498db;
+}
+
+.role-card.team-creator:hover {
+    background-color: #e3f2fd;
+}
+
+.role-card.invigilator {
+    border-color: #2ecc71;
+}
+
+.role-card.invigilator:hover {
+    background-color: #e8f8f5;
+}
+
+/* Role option radio buttons */
+.role-option:hover {
+    background-color: #f8f9fa;
+    transform: scale(1.05);
+}
+
+.role-option input[type="radio"]:checked + span {
+    font-weight: 700;
+}
+
 @media (max-width: 768px) {
     .upload-options {
         grid-template-columns: 1fr;

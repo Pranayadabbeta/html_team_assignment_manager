@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Team Assignment Tool</title>
     <link rel="stylesheet" href="styles.css">
+    
+    <!-- Firebase SDK (Auth only - using localStorage for data) -->
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-auth-compat.js"></script>
 </head>
 <body>
     <div class="container">
@@ -15,6 +19,116 @@
                 You can also import existing team configurations, make changes, and export the results.
             </p>
         </header>
+        
+        <!-- Login Card -->
+        <div class="card" id="login-card">
+            <h2 class="card-title">Welcome to Team Assignment Tool</h2>
+            <div style="padding: 20px;">
+                <p style="text-align: center; margin-bottom: 30px; color: #7f8c8d;">Sign in to manage tournaments and teams</p>
+                
+                <!-- Role Selection -->
+                <div style="margin-bottom: 30px;">
+                    <label style="display: block; text-align: center; margin-bottom: 15px; font-weight: 600; color: #34495e;">Select Your Role:</label>
+                    <div style="display: flex; gap: 15px; justify-content: center; flex-wrap: wrap;">
+                        <label style="display: flex; align-items: center; cursor: pointer; padding: 10px 20px; border: 2px solid #3498db; border-radius: 8px; transition: all 0.3s;" class="role-option" data-role="team_creator">
+                            <input type="radio" name="role" value="team_creator" style="margin-right: 8px;" checked>
+                            <span style="color: #3498db; font-weight: 600;">Team Creator</span>
+                        </label>
+                        <label style="display: flex; align-items: center; cursor: pointer; padding: 10px 20px; border: 2px solid #2ecc71; border-radius: 8px; transition: all 0.3s;" class="role-option" data-role="invigilator">
+                            <input type="radio" name="role" value="invigilator" style="margin-right: 8px;">
+                            <span style="color: #2ecc71; font-weight: 600;">Invigilator</span>
+                        </label>
+                    </div>
+                </div>
+                
+                <!-- Email/Password Login -->
+                <div style="max-width: 400px; margin: 0 auto 30px;">
+                    <div class="form-group">
+                        <label for="login-email">Email</label>
+                        <input type="email" id="login-email" placeholder="Enter your email" style="width: 100%;">
+                    </div>
+                    <div class="form-group">
+                        <label for="login-password">Password</label>
+                        <input type="password" id="login-password" placeholder="Enter your password" style="width: 100%;">
+                    </div>
+                    <button onclick="signInWithEmail()" style="width: 100%; padding: 12px; font-size: 1rem; margin-bottom: 10px;">
+                        Sign In
+                    </button>
+                    <button onclick="signUpWithEmail()" class="secondary" style="width: 100%; padding: 12px; font-size: 1rem;">
+                        Create Account
+                    </button>
+                </div>
+                
+                <!-- Divider -->
+                <div style="display: flex; align-items: center; margin: 20px 0;">
+                    <div style="flex: 1; height: 1px; background-color: #ddd;"></div>
+                    <span style="padding: 0 15px; color: #7f8c8d; font-size: 0.9rem;">OR</span>
+                    <div style="flex: 1; height: 1px; background-color: #ddd;"></div>
+                </div>
+                
+                <!-- Google Sign-in -->
+                <div style="text-align: center;">
+                    <button onclick="signInWithGoogle()" style="padding: 12px 30px; font-size: 1.1rem; background-color: #fff; color: #333; border: 2px solid #ddd;">
+                        <span style="margin-right: 10px;">🔐</span> Sign in with Google
+                    </button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Role Selection Card -->
+        <div class="card hidden" id="role-selection-card">
+            <h2 class="card-title">Select Your Role</h2>
+            <div style="text-align: center; padding: 20px;">
+                <p style="margin-bottom: 20px;">Welcome, <strong id="role-user-name"></strong>!</p>
+                <p style="margin-bottom: 30px; color: #7f8c8d;">Please select your role to continue:</p>
+                <div style="display: flex; gap: 20px; justify-content: center; flex-wrap: wrap;">
+                    <div style="flex: 1; min-width: 250px; max-width: 300px;">
+                        <div class="role-card team-creator" onclick="saveUserRole('team_creator')">
+                            <h3 style="color: #3498db; margin-bottom: 10px;">Team Creator</h3>
+                            <p style="font-size: 0.9rem; color: #7f8c8d;">Create tournaments, manage teams, schedule matches, and invite invigilators</p>
+                        </div>
+                    </div>
+                    <div style="flex: 1; min-width: 250px; max-width: 300px;">
+                        <div class="role-card invigilator" onclick="saveUserRole('invigilator')">
+                            <h3 style="color: #2ecc71; margin-bottom: 10px;">Invigilator</h3>
+                            <p style="font-size: 0.9rem; color: #7f8c8d;">View assigned matches and enter scores for students</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- Dashboard Card -->
+        <div class="card hidden" id="dashboard-card">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+                <div>
+                    <h2 class="card-title" style="margin-bottom: 5px;">Dashboard</h2>
+                    <p style="color: #7f8c8d; font-size: 0.9rem;">
+                        <strong id="dashboard-user-name"></strong> - <span id="dashboard-user-role"></span>
+                    </p>
+                </div>
+                <button onclick="signOut()" class="secondary">Sign Out</button>
+            </div>
+            
+            <!-- Team Creator View -->
+            <div id="team-creator-view" class="hidden">
+                <div style="margin-bottom: 20px;">
+                    <button onclick="showTeamAssignmentTool()" style="margin-right: 10px;">Create New Tournament</button>
+                    <button onclick="loadMyTournaments()" class="secondary">Refresh Tournaments</button>
+                </div>
+                <h3 style="margin-bottom: 15px; color: #34495e;">My Tournaments</h3>
+                <div id="tournaments-list"></div>
+            </div>
+            
+            <!-- Invigilator View -->
+            <div id="invigilator-view" class="hidden">
+                <div style="margin-bottom: 20px;">
+                    <button onclick="loadMyMatches()" class="secondary">Refresh Matches</button>
+                </div>
+                <h3 style="margin-bottom: 15px; color: #34495e;">My Assigned Matches</h3>
+                <div id="matches-list"></div>
+            </div>
+        </div>
         
         <div class="card">
             <h2 class="card-title">1. Upload Data</h2>
@@ -114,6 +228,7 @@
             <div class="analysis-grid" id="analysis-grid"></div>
         </div>
     </div>
+    <script src="firebase.js"></script>
     <script src="script.js"></script>
 </body>
 </html>

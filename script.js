@@ -426,6 +426,9 @@ function generateTeams() {
     renderTeams();
     teamsSection.classList.remove('hidden');
     renderAnalysis();
+    
+    // Add save tournament button
+    addSaveTournamentButton();
 }
 
 function distributeStudents(students, targetTeams) {
@@ -986,4 +989,692 @@ function getFairnessRating(teamAverages, allTeamAverages, skillFilter) {
         if (range <= 1.0) return 'fair';
         return 'poor';
     }
+}
+
+// Show team assignment tool (called from dashboard)
+function showTeamAssignmentTool() {
+    // Hide dashboard
+    document.getElementById('dashboard-card')?.classList.add('hidden');
+    
+    // Show all team assignment cards
+    document.querySelectorAll('.card').forEach(card => {
+        if (card.id !== 'login-card' && 
+            card.id !== 'role-selection-card' && 
+            card.id !== 'dashboard-card') {
+            card.classList.remove('hidden');
+        }
+    });
+    
+    // Add a back button to header if it doesn't exist
+    addBackToDashboardButton();
+}
+
+// Add back to dashboard button
+function addBackToDashboardButton() {
+    const header = document.querySelector('header');
+    let backBtn = document.getElementById('back-to-dashboard-btn');
+    
+    if (!backBtn && header) {
+        backBtn = document.createElement('button');
+        backBtn.id = 'back-to-dashboard-btn';
+        backBtn.textContent = '← Back to Dashboard';
+        backBtn.className = 'secondary';
+        backBtn.style.cssText = 'margin-top: 10px;';
+        backBtn.onclick = returnToDashboard;
+        header.appendChild(backBtn);
+    }
+}
+
+// Return to dashboard
+function returnToDashboard() {
+    // Hide all team assignment cards
+    document.querySelectorAll('.card').forEach(card => {
+        if (card.id !== 'login-card' && 
+            card.id !== 'role-selection-card' && 
+            card.id !== 'dashboard-card') {
+            card.classList.add('hidden');
+        }
+    });
+    
+    // Hide teams and analysis sections
+    document.getElementById('teams-section')?.classList.add('hidden');
+    document.getElementById('analysis-section')?.classList.add('hidden');
+    
+    // Show dashboard
+    document.getElementById('dashboard-card')?.classList.remove('hidden');
+    
+    // Remove back button
+    document.getElementById('back-to-dashboard-btn')?.remove();
+}
+
+// ============= TOURNAMENT MANAGEMENT =============
+
+let currentTournament = null; // Store current tournament being edited
+
+// Save tournament
+async function saveTournament() {
+    if (teams.length === 0) {
+        alert('Please generate teams first!');
+        return;
+    }
+    
+    const tournamentName = prompt('Enter tournament name:');
+    if (!tournamentName || tournamentName.trim() === '') {
+        return;
+    }
+    
+    const description = prompt('Enter tournament description (optional):') || '';
+    
+    try {
+        const tournamentData = {
+            name: tournamentName.trim(),
+            description: description.trim(),
+            creatorUid: currentUser.uid,
+            teams: teams.map(team => ({
+                name: team.name,
+                classes: team.classes,
+                students: team.students
+            })),
+            students: students,
+            teamConfigurations: teamConfigurations
+        };
+        
+        let response;
+        if (currentTournament && currentTournament._id) {
+            // Update existing tournament
+            response = await fetch(`${API_BASE_URL}/tournaments/${currentTournament._id}`, {
+                method: 'PUT',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(tournamentData)
+            });
+        } else {
+            // Create new tournament
+            response = await fetch(`${API_BASE_URL}/tournaments`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(tournamentData)
+            });
+        }
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Tournament saved successfully!');
+            currentTournament = data.tournament;
+            addSaveTournamentButton(); // Update button text
+        } else {
+            throw new Error(data.error || 'Failed to save tournament');
+        }
+    } catch (error) {
+        console.error('Error saving tournament:', error);
+        alert('Failed to save tournament: ' + error.message);
+    }
+}
+
+// Add save tournament button
+function addSaveTournamentButton() {
+    const teamsSection = document.getElementById('teams-section');
+    if (!teamsSection) return;
+    
+    let saveBtn = document.getElementById('save-tournament-btn');
+    if (!saveBtn) {
+        const actionsDiv = teamsSection.querySelector('.actions');
+        if (actionsDiv) {
+            saveBtn = document.createElement('button');
+            saveBtn.id = 'save-tournament-btn';
+            saveBtn.onclick = saveTournament;
+            actionsDiv.insertBefore(saveBtn, actionsDiv.firstChild);
+        }
+    }
+    
+    if (saveBtn) {
+        saveBtn.textContent = currentTournament ? 'Update Tournament' : 'Save Tournament';
+        saveBtn.style.marginRight = '10px';
+    }
+}
+
+// Load tournament
+async function loadTournament(tournamentId) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            const tournament = data.tournament;
+            currentTournament = tournament;
+            
+            // Restore tournament data
+            students = tournament.students || [];
+            teams = tournament.teams || [];
+            teamConfigurations = tournament.teamConfigurations || [];
+            
+            // Update UI
+            updateStudentCount();
+            displayClassStats();
+            displayTeams();
+            displayAnalysis();
+            
+            // Show team assignment tool
+            showTeamAssignmentTool();
+            
+            // Update save button
+            addSaveTournamentButton();
+            
+            alert(`Tournament "${tournament.name}" loaded successfully!`);
+        } else {
+            throw new Error(data.error || 'Failed to load tournament');
+        }
+    } catch (error) {
+        console.error('Error loading tournament:', error);
+        alert('Failed to load tournament: ' + error.message);
+    }
+}
+
+// Delete tournament
+async function deleteTournament(tournamentId, tournamentName) {
+    if (!confirm(`Are you sure you want to delete "${tournamentName}"?`)) {
+        return;
+    }
+    
+    try {
+        const response = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}`, {
+            method: 'DELETE'
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Tournament deleted successfully!');
+            loadMyTournaments(); // Refresh the list
+        } else {
+            throw new Error(data.error || 'Failed to delete tournament');
+        }
+    } catch (error) {
+        console.error('Error deleting tournament:', error);
+        alert('Failed to delete tournament: ' + error.message);
+    }
+}
+
+// Update student count display
+function updateStudentCount() {
+    if (studentCount) {
+        studentCount.textContent = students.length;
+    }
+    if (students.length > 0) {
+        fileInfo.classList.remove('hidden');
+    }
+}
+
+// ============= MATCH MANAGEMENT =============
+
+// View tournament matches
+async function viewTournamentMatches(tournamentId) {
+    try {
+        // Load tournament first
+        const tournamentResponse = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}`);
+        const tournamentData = await tournamentResponse.json();
+        
+        if (!tournamentData.success) {
+            throw new Error('Failed to load tournament');
+        }
+        
+        const tournament = tournamentData.tournament;
+        currentTournament = tournament;
+        
+        // Load matches
+        const matchesResponse = await fetch(`${API_BASE_URL}/matches/tournament/${tournamentId}`);
+        const matchesData = await matchesResponse.json();
+        
+        if (matchesData.success) {
+            displayMatchesModal(tournament, matchesData.matches);
+        } else {
+            throw new Error('Failed to load matches');
+        }
+    } catch (error) {
+        console.error('Error loading matches:', error);
+        alert('Failed to load matches: ' + error.message);
+    }
+}
+
+// Display matches modal
+function displayMatchesModal(tournament, matches) {
+    const modal = document.createElement('div');
+    modal.id = 'matches-modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1000;
+        padding: 20px;
+    `;
+    
+    const modalContent = document.createElement('div');
+    modalContent.style.cssText = `
+        background: white;
+        border-radius: 8px;
+        padding: 30px;
+        max-width: 800px;
+        width: 100%;
+        max-height: 80vh;
+        overflow-y: auto;
+    `;
+    
+    modalContent.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="margin: 0; color: #34495e;">Matches - ${tournament.name}</h2>
+            <button onclick="closeMatchesModal()" class="secondary" style="padding: 8px 15px;">Close</button>
+        </div>
+        
+        <button onclick="openCreateMatchModal('${tournament._id}')" style="margin-bottom: 20px; width: 100%;">
+            + Create New Match
+        </button>
+        
+        <div id="matches-list-container">
+            ${matches.length === 0 ? 
+                '<p style="text-align: center; color: #7f8c8d; padding: 40px 0;">No matches yet. Create your first match!</p>' :
+                matches.map(match => `
+                    <div class="team-config-item" style="margin-bottom: 15px;">
+                        <div class="team-config-details" style="flex-grow: 1;">
+                            <strong style="font-size: 1rem; color: #34495e;">${match.name}</strong>
+                            <div style="font-size: 0.9rem; color: #7f8c8d; margin-top: 5px;">
+                                Teams: ${match.teams?.length || 0} • 
+                                Invigilator: ${match.invigilatorEmail || 'Not assigned'} • 
+                                Status: <span style="color: ${match.status === 'completed' ? '#2ecc71' : '#f39c12'};">${match.status}</span>
+                            </div>
+                        </div>
+                        <div style="display: flex; gap: 10px;">
+                            <button onclick="inviteInvigilator('${match._id}')" class="secondary" style="padding: 8px 15px;">
+                                Invite Invigilator
+                            </button>
+                            <button onclick="viewMatchDetails('${match._id}')" style="padding: 8px 15px;">
+                                View Details
+                            </button>
+                        </div>
+                    </div>
+                `).join('')
+            }
+        </div>
+    `;
+    
+    modal.appendChild(modalContent);
+    document.body.appendChild(modal);
+}
+
+// Close matches modal
+function closeMatchesModal() {
+    const modal = document.getElementById('matches-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+// Open create match modal
+function openCreateMatchModal(tournamentId) {
+    if (!currentTournament || !currentTournament.teams) {
+        alert('No teams available in this tournament');
+        return;
+    }
+    
+    const modal = document.createElement('div');
+    modal.id = 'create-match-modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1001;
+        padding: 20px;
+    `;
+    
+    const modalContent = document.createElement('div');
+    modalContent.style.cssText = `
+        background: white;
+        border-radius: 8px;
+        padding: 30px;
+        max-width: 600px;
+        width: 100%;
+        max-height: 80vh;
+        overflow-y: auto;
+    `;
+    
+    modalContent.innerHTML = `
+        <h2 style="margin-bottom: 20px; color: #34495e;">Create New Match</h2>
+        
+        <div class="form-group">
+            <label for="match-name">Match Name</label>
+            <input type="text" id="match-name" placeholder="e.g., Quarter Final 1" style="width: 100%;">
+        </div>
+        
+        <div class="form-group">
+            <label>Select Teams (hold Ctrl/Cmd to select multiple)</label>
+            <select id="match-teams" multiple style="width: 100%; height: 200px;">
+                ${currentTournament.teams.map((team, index) => `
+                    <option value="${index}">${team.name} (${team.students?.length || 0} students)</option>
+                `).join('')}
+            </select>
+        </div>
+        
+        <div style="display: flex; gap: 10px; margin-top: 20px;">
+            <button onclick="createMatch('${tournamentId}')" style="flex: 1;">Create Match</button>
+            <button onclick="closeCreateMatchModal()" class="secondary" style="flex: 1;">Cancel</button>
+        </div>
+    `;
+    
+    modal.appendChild(modalContent);
+    document.body.appendChild(modal);
+}
+
+// Close create match modal
+function closeCreateMatchModal() {
+    const modal = document.getElementById('create-match-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+// Create match
+async function createMatch(tournamentId) {
+    const matchName = document.getElementById('match-name').value.trim();
+    const teamSelect = document.getElementById('match-teams');
+    const selectedTeams = Array.from(teamSelect.selectedOptions).map(option => parseInt(option.value));
+    
+    if (!matchName) {
+        alert('Please enter a match name');
+        return;
+    }
+    
+    if (selectedTeams.length < 2) {
+        alert('Please select at least 2 teams');
+        return;
+    }
+    
+    try {
+        const matchData = {
+            tournamentId: tournamentId,
+            name: matchName,
+            teams: selectedTeams.map(index => currentTournament.teams[index])
+        };
+        
+        const response = await fetch(`${API_BASE_URL}/matches`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(matchData)
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert('Match created successfully!');
+            closeCreateMatchModal();
+            closeMatchesModal();
+            viewTournamentMatches(tournamentId); // Refresh
+        } else {
+            throw new Error(data.error || 'Failed to create match');
+        }
+    } catch (error) {
+        console.error('Error creating match:', error);
+        alert('Failed to create match: ' + error.message);
+    }
+}
+
+// ============= INVIGILATOR INVITATION =============
+
+// Invite invigilator to match
+function inviteInvigilator(matchId) {
+    const email = prompt('Enter invigilator email address:');
+    if (!email || email.trim() === '') {
+        return;
+    }
+    
+    if (!email.includes('@')) {
+        alert('Please enter a valid email address');
+        return;
+    }
+    
+    // Update match with invigilator email
+    updateMatchInvigilator(matchId, email.trim());
+}
+
+// Update match invigilator
+async function updateMatchInvigilator(matchId, email) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/matches/${matchId}`, {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ invigilatorEmail: email })
+        });
+        
+        const data = await response.json();
+        
+        if (data.success) {
+            alert(`Invitation sent to ${email}!\n\nThey can now log in as an Invigilator to view and score this match.`);
+            
+            // Refresh matches view if modal is open
+            if (document.getElementById('matches-modal') && currentTournament) {
+                viewTournamentMatches(currentTournament._id);
+            }
+        } else {
+            throw new Error(data.error || 'Failed to invite invigilator');
+        }
+    } catch (error) {
+        console.error('Error inviting invigilator:', error);
+        alert('Failed to invite invigilator: ' + error.message);
+    }
+}
+
+// View match details
+async function viewMatchDetails(matchId) {
+    try {
+        const response = await fetch(`${API_BASE_URL}/matches/${matchId}`);
+        const data = await response.json();
+        
+        if (data.success) {
+            displayMatchDetailsModal(data.match);
+        } else {
+            throw new Error('Failed to load match details');
+        }
+    } catch (error) {
+        console.error('Error loading match details:', error);
+        alert('Failed to load match details: ' + error.message);
+    }
+}
+
+// Display match details modal
+function displayMatchDetailsModal(match) {
+    const modal = document.createElement('div');
+    modal.id = 'match-details-modal';
+    modal.style.cssText = `
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: rgba(0, 0, 0, 0.7);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 1002;
+        padding: 20px;
+    `;
+    
+    const modalContent = document.createElement('div');
+    modalContent.style.cssText = `
+        background: white;
+        border-radius: 8px;
+        padding: 30px;
+        max-width: 900px;
+        width: 100%;
+        max-height: 80vh;
+        overflow-y: auto;
+    `;
+    
+    const teamsHTML = match.teams.map((team, teamIndex) => `
+        <div class="team-card" style="margin-bottom: 20px;">
+            <div class="team-header" style="background-color: ${['#3498db', '#2ecc71', '#e74c3c', '#f39c12'][teamIndex % 4]};">
+                <div class="team-name">${team.name}</div>
+                <div>${team.students?.length || 0} students</div>
+            </div>
+            <div style="padding: 15px;">
+                ${team.students?.map(student => `
+                    <div style="padding: 8px 0; border-bottom: 1px solid #eee; display: flex; justify-content: space-between;">
+                        <span><strong>${student.firstName} ${student.lastName}</strong> (Class ${student.class})</span>
+                        <span style="color: ${match.scores && match.scores[student.id] ? '#2ecc71' : '#95a5a6'};">
+                            ${match.scores && match.scores[student.id] ? `Score: ${match.scores[student.id]}` : 'Not scored'}
+                        </span>
+                    </div>
+                `).join('') || '<p style="color: #7f8c8d;">No students</p>'}
+            </div>
+        </div>
+    `).join('');
+    
+    modalContent.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
+            <h2 style="margin: 0; color: #34495e;">${match.name}</h2>
+            <button onclick="closeMatchDetailsModal()" class="secondary" style="padding: 8px 15px;">Close</button>
+        </div>
+        
+        <div style="background-color: #f8f9fa; padding: 15px; border-radius: 4px; margin-bottom: 20px;">
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 15px;">
+                <div>
+                    <strong>Status:</strong>
+                    <span style="color: ${match.status === 'completed' ? '#2ecc71' : '#f39c12'}; margin-left: 10px;">
+                        ${match.status.toUpperCase()}
+                    </span>
+                </div>
+                <div>
+                    <strong>Invigilator:</strong>
+                    <span style="margin-left: 10px;">${match.invigilatorEmail || 'Not assigned'}</span>
+                </div>
+                <div>
+                    <strong>Teams:</strong>
+                    <span style="margin-left: 10px;">${match.teams?.length || 0}</span>
+                </div>
+            </div>
+        </div>
+        
+        <h3 style="margin-bottom: 15px; color: #34495e;">Teams & Students</h3>
+        ${teamsHTML}
+    `;
+    
+    modal.appendChild(modalContent);
+    document.body.appendChild(modal);
+}
+
+// Close match details modal
+function closeMatchDetailsModal() {
+    const modal = document.getElementById('match-details-modal');
+    if (modal) {
+        modal.remove();
+    }
+}
+
+// ============= REPORTING & ANALYTICS =============
+
+// Export match results to CSV
+function exportMatchResults(matchId) {
+    fetch(`${API_BASE_URL}/matches/${matchId}`)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const match = data.match;
+                generateMatchCSV(match);
+            } else {
+                throw new Error('Failed to load match');
+            }
+        })
+        .catch(error => {
+            console.error('Error exporting match:', error);
+            alert('Failed to export match: ' + error.message);
+        });
+}
+
+// Generate CSV for match results
+function generateMatchCSV(match) {
+    let csvContent = 'Match Name,Team Name,Student Name,Class,Score\n';
+    
+    match.teams.forEach(team => {
+        team.students?.forEach(student => {
+            const score = match.scores && match.scores[student.id] ? match.scores[student.id] : 'Not scored';
+            csvContent += `"${match.name}","${team.name}","${student.firstName} ${student.lastName}",${student.class},${score}\n`;
+        });
+    });
+    
+    // Download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `match_${match.name.replace(/\s+/g, '_')}_results.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+// Export tournament summary
+async function exportTournamentSummary(tournamentId) {
+    try {
+        // Load tournament
+        const tournamentResponse = await fetch(`${API_BASE_URL}/tournaments/${tournamentId}`);
+        const tournamentData = await tournamentResponse.json();
+        
+        if (!tournamentData.success) {
+            throw new Error('Failed to load tournament');
+        }
+        
+        const tournament = tournamentData.tournament;
+        
+        // Load matches
+        const matchesResponse = await fetch(`${API_BASE_URL}/matches/tournament/${tournamentId}`);
+        const matchesData = await matchesResponse.json();
+        
+        if (!matchesData.success) {
+            throw new Error('Failed to load matches');
+        }
+        
+        generateTournamentCSV(tournament, matchesData.matches);
+    } catch (error) {
+        console.error('Error exporting tournament:', error);
+        alert('Failed to export tournament: ' + error.message);
+    }
+}
+
+// Generate CSV for tournament summary
+function generateTournamentCSV(tournament, matches) {
+    let csvContent = `Tournament: ${tournament.name}\n`;
+    csvContent += `Description: ${tournament.description || 'N/A'}\n`;
+    csvContent += `Total Teams: ${tournament.teams?.length || 0}\n`;
+    csvContent += `Total Matches: ${matches.length}\n`;
+    csvContent += `\n`;
+    csvContent += 'Match Name,Status,Teams,Invigilator,Students Scored\n';
+    
+    matches.forEach(match => {
+        const totalStudents = match.teams.reduce((sum, team) => sum + (team.students?.length || 0), 0);
+        const scoredStudents = match.scores ? Object.keys(match.scores).length : 0;
+        csvContent += `"${match.name}",${match.status},${match.teams?.length || 0},"${match.invigilatorEmail || 'Not assigned'}",${scoredStudents}/${totalStudents}\n`;
+    });
+    
+    // Download CSV
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(blob);
+    link.setAttribute('href', url);
+    link.setAttribute('download', `tournament_${tournament.name.replace(/\s+/g, '_')}_summary.csv`);
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    
+    alert('Tournament summary exported successfully!');
 }
